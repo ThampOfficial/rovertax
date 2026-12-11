@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ภาษี Pet Care</title>
+<style>
+  :root{--bg:#f6f4ef;--card:#fff;--ink:#22201c;--mute:#7a746a;--line:#e6e1d7;--acc:#2f6f5e;--acc2:#e7f1ed;--warn:#b5651d;--warnbg:#fdf1e4;--bad:#b23b3b;--badbg:#fbeaea}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans Thai",Sarabun,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+  header{position:sticky;top:0;z-index:5;background:var(--acc);color:#fff;padding:12px 14px 0}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  h1{font-size:18px;margin:0}
+  header select{font-size:15px;padding:5px 8px;border-radius:8px;border:0}
+  .big{display:flex;justify-content:space-between;align-items:baseline;margin:8px 0 10px;font-size:13px;opacity:.95}
+  .big b{font-size:24px}
+  nav{display:flex;overflow-x:auto;gap:2px}
+  nav button{flex:1 0 auto;background:none;border:0;color:#cfe3dc;padding:9px 10px;font-size:14px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+  nav button.on{color:#fff;border-bottom-color:#fff;font-weight:600}
+  main{max-width:820px;margin:0 auto;padding:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+  .stat b{display:block;font-size:20px}
+  .stat span{font-size:12px;color:var(--mute)}
+  .chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 12px;font-size:13px;white-space:nowrap;cursor:pointer}
+  .chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+  .job{cursor:pointer}
+  .jrow{display:flex;justify-content:space-between;gap:8px}
+  .jname{font-weight:600}
+  .sub{font-size:13px;color:var(--mute)}
+  .km{text-align:right;white-space:nowrap}
+  .km b{font-size:17px}
+  .tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:99px;background:var(--acc2);color:var(--acc);margin-right:4px}
+  .tag.w{background:var(--warnbg);color:var(--warn)}
+  .tag.b{background:var(--badbg);color:var(--bad)}
+  .tag.g{background:#eee;color:#666}
+  .edit{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px;cursor:default}
+  .f{display:flex;align-items:center;gap:8px;margin:7px 0;flex-wrap:wrap}
+  .f label{min-width:130px;font-size:14px}
+  input,select,textarea{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  input[type=number]{width:110px}
+  input.wide{flex:1;min-width:180px}
+  .tog{display:flex;gap:6px;flex-wrap:wrap}
+  .tog label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:7px 10px;min-width:0;cursor:pointer;background:#fff}
+  .tog input{width:18px;height:18px}
+  button.btn{font:inherit;border:0;border-radius:9px;padding:8px 14px;background:var(--acc);color:#fff;cursor:pointer}
+  button.btn.ghost{background:#fff;color:var(--acc);border:1px solid var(--acc)}
+  button.btn.red{background:#fff;color:var(--bad);border:1px solid var(--bad)}
+  button.btn:disabled{opacity:.5}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  td.n,th.n{text-align:right;white-space:nowrap}
+  tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+  .note{font-size:12.5px;color:var(--mute);line-height:1.5}
+  .warnbox{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:9px 12px;font-size:13.5px;margin-bottom:10px}
+  #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:99px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:20;max-width:90%}
+  #toast.show{opacity:.95}
+  .loading{text-align:center;padding:60px 10px;color:var(--mute)}
+  .exp{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .exp a{color:var(--acc)}
+  .printonly{display:none}
+  @media print{
+    header,.noprint,#toast{display:none!important}
+    body{background:#fff;font-size:11pt}
+    main{max-width:none;padding:0}
+    .card{border:0;padding:0}
+    .printonly{display:block}
+    table{font-size:10pt}
+    tr{page-break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<header class="noprint">
+  <div class="top"><h1>🧾 ภาษี Pet Care</h1><select id="year" onchange="setYear(this.value)"></select></div>
+  <div class="big"><span>ยอดหักค่าใช้จ่ายรวม (T2125)</span><b id="hdrTotal">–</b></div>
+  <nav id="tabs">
+    <button data-t="trips">🚗 ทริป</button>
+    <button data-t="exp">⛽ ค่าใช้จ่าย</button>
+    <button data-t="odo">📏 เลขไมล์</button>
+    <button data-t="sum">📄 สรุป T2125</button>
+    <button data-t="log">📒 Logbook</button>
+  </nav>
+</header>
+<main id="view"><div class="loading">กำลังโหลดข้อมูลจาก Van BIz…</div></main>
+<div id="toast"></div>
+
+<script>
+/* ================= pure logic (also unit-tested) ================= */
+const TYPE_MAP = {'dropin visit':'dropin','drop-in visit':'dropin','drop-in':'dropin','dropin':'dropin','walking':'walk','boarding':'board'};
+const TYPE_LABEL = {dropin:'Drop-in', walk:'Walking', board:'Boarding'};
+function typeOf(s){ return TYPE_MAP[String(s||'').trim().toLowerCase()] || null; }
+function parseISO(s){ return /^\d{4}-\d{2}-\d{2}$/.test(s||'') ? new Date(s+'T00:00:00Z') : null; }
+function isoOf(d){ return d.toISOString().slice(0,10); }
+function dayList(from,to){
+  const d=parseISO(from), e=parseISO(to);
+  if(!d) return [];
+  if(!e || e<d) return [from];
+  const out=[];
+  for(const x=new Date(d); x<=e && out.length<400; x.setUTCDate(x.getUTCDate()+1)) out.push(isoOf(x));
+  return out;
+}
+function spread(days,n){ const r=[]; for(let i=0;i<n;i++) r.push(days[Math.floor(i*days.length/n)]); return r; }
+function excludedAnimal(a){
+  if(!a) return false;
+  const n=String(a.name||'').trim().toLowerCase(), c=String(a.category||'').trim().toLowerCase();
+  return c==='referral' || n.startsWith('misc') || n==='free';
+}
+function addrKey(a){ return String(a||'').trim().toLowerCase().replace(/\s+/g,' '); }
+/** trips for one job given overrides. Each trip = {date, purpose} = 1 round trip */
+function jobTrips(job, ov){
+  ov = ov || {};
+  const t = typeOf(job.type);
+  const warn = [];
+  const pf=parseISO(job.from), pt=parseISO(job.to);
+  if(pf && pt && pt<pf) warn.push('วันที่สิ้นสุดก่อนวันเริ่ม — ใช้วันเริ่มวันเดียว');
+  const days = dayList(job.from, job.to);
+  if(!days.length) return {trips:[], warn:['ไม่มีวันที่'], def:0};
+  const trips=[]; let def=0;
+  if(t==='dropin' || t==='walk'){
+    def = t==='dropin' ? days.length : Math.max(1, job.sessions>0 ? job.sessions : 1);
+    const hasOv = ov.trips!==undefined && ov.trips!==null && ov.trips!=='';
+    const n = hasOv ? Math.max(0, parseInt(ov.trips,10)||0) : def;
+    const purpose = t==='dropin' ? 'Drop-in visit' : 'Dog walking';
+    spread(days, n).forEach(d => trips.push({date:d, purpose}));
+  } else if(t==='board'){
+    def = 2;
+    if(ov.pickup!==false) trips.push({date:days[0], purpose:'Boarding – รับสัตว์ (pick-up)'});
+    if(ov.dropoff!==false) trips.push({date:days[days.length-1], purpose:'Boarding – ส่งคืน (drop-off)'});
+  }
+  if(ov.mg) trips.push({date: ov.mgDate || days[0], purpose:'Meet & Greet'});
+  if(ov.key) trips.push({date: ov.keyDate || days[days.length-1], purpose:'คืนกุญแจ (key return)'});
+  if(ov.exclude) return {trips:[], warn, def, excluded:true};
+  return {trips, warn, def};
+}
+/** round-trip km for a job: manual override wins, else 2 × cached one-way */
+function roundTripKm(ov, addr, kmCache){
+  if(ov && ov.km!==undefined && ov.km!==null && ov.km!=='') return {rt:Number(ov.km), src:'manual'};
+  if(!addr) return {rt:null, src:'noaddr'};
+  const c = kmCache[addrKey(addr)];
+  if(!c) return {rt:null, src:'pending'};
+  if(c.km==null) return {rt:null, src:'notfound', status:c.status};
+  return {rt:Math.round(c.km*2*10)/10, src:'maps', oneWay:c.km, resolved:c.resolved};
+}
+const CATS = [
+  {id:'fuel', label:'⛽ น้ำมัน', group:'car'},
+  {id:'insurance', label:'🛡️ ประกันรถ', group:'car'},
+  {id:'registration', label:'🪪 ทะเบียน/ป้ายรถ', group:'car'},
+  {id:'repair', label:'🔧 ซ่อม/บำรุงรักษา', group:'car'},
+  {id:'carwash', label:'🧽 ล้างรถ', group:'car'},
+  {id:'parking', label:'🅿️ ค่าจอดรถตอนไปทำงาน', group:'parking'},
+  {id:'supplies', label:'🐾 ของใช้สัตว์/อุปกรณ์', group:'line', line:'8811', lineName:'Office stationery and supplies'},
+  {id:'phone', label:'📱 โทรศัพท์/เน็ต/แอพ', group:'line', line:'9220', lineName:'Telephone and utilities', pct:true},
+  {id:'ads', label:'📣 ค่าโฆษณา', group:'line', line:'8521', lineName:'Advertising'},
+  {id:'fees', label:'💳 ค่าธรรมเนียม/ค่าคอมแพลตฟอร์ม', group:'line', line:'8871', lineName:'Management and administration fees'}
+];
+const CAT = Object.fromEntries(CATS.map(c=>[c.id,c]));
+/** model for a year: job rows + totals */
+function buildModel(D, year){
+  year = String(year);
+  const rows=[]; let km=0, trips=0, missing=0;
+  for(const j of D.jobs){
+    const t = typeOf(j.type); if(!t) continue;
+    const a = D.animals[j.animalId];
+    if(excludedAnimal(a)) continue;
+    const ov = D.overrides[j.id] || {};
+    const r = jobTrips(j, ov);
+    const inYear = r.trips.filter(x => x.date.slice(0,4)===year);
+    const end = (j.to && j.to>=j.from) ? j.to : j.from;
+    const touches = !!j.from && j.from.slice(0,4)<=year && (end||'').slice(0,4)>=year;
+    if(!touches && !inYear.length) continue;
+    const addr = (a && a.location) || (D.pclAddr||{})[j.animalId] || '';
+    const k = roundTripKm(ov, addr, D.km);
+    const jobKm = k.rt!=null ? Math.round(k.rt*inYear.length*10)/10 : 0;
+    if(!r.excluded && inYear.length && k.rt==null) missing++;
+    if(!r.excluded){ km += jobKm; trips += inYear.length; }
+    rows.push({job:j, t, animal:a||{name:'(ไม่พบสัตว์ '+j.animalId+')'}, ov, addr, k, r, inYear, jobKm});
+  }
+  rows.sort((x,y)=> (x.job.from<y.job.from?1:-1));
+  return {rows, km:Math.round(km*10)/10, trips, missing};
+}
+function buildSummary(D, year, m){
+  year=String(year);
+  const od = D.odometer[year] || {};
+  const totalKm = (od.start!=null && od.end!=null) ? od.end-od.start : null;
+  const pct = totalKm>0 ? Math.min(1, m.km/totalKm) : 0;
+  const by = {}; CATS.forEach(c=>by[c.id]=0);
+  D.expenses.filter(e=>e.date.slice(0,4)===year).forEach(e=>{
+    const amt = Number(e.amount)||0;
+    by[e.category] = (by[e.category]||0) + (CAT[e.category]&&CAT[e.category].pct ? amt*(e.pct==null?100:e.pct)/100 : amt);
+  });
+  const car = {fuel:by.fuel, insurance:by.insurance, registration:by.registration, maint:by.repair+by.carwash};
+  const carTotal = car.fuel+car.insurance+car.registration+car.maint;
+  const carBiz = carTotal*pct;
+  const line9281 = carBiz + by.parking;
+  const lines = [
+    {line:'8521', name:'Advertising', th:'ค่าโฆษณา', amt:by.ads},
+    {line:'8811', name:'Office stationery and supplies', th:'ของใช้สัตว์/อุปกรณ์', amt:by.supplies},
+    {line:'8871', name:'Management and administration fees', th:'ค่าธรรมเนียม/ค่าคอม', amt:by.fees},
+    {line:'9220', name:'Telephone and utilities', th:'โทรศัพท์/เน็ต/แอพ (ส่วนธุรกิจ)', amt:by.phone},
+    {line:'9281', name:'Motor vehicle expenses (Chart A)', th:'ค่ารถส่วนธุรกิจ + ค่าจอด', amt:line9281}
+  ];
+  const total = lines.reduce((s,l)=>s+l.amt,0);
+  return {totalKm, pct, car, carTotal, carBiz, parking:by.parking, lines, total, warnOdo: totalKm==null, warnOver: totalKm!=null && m.km>totalKm};
+}
+if(typeof module!=='undefined') module.exports={typeOf,dayList,spread,jobTrips,roundTripKm,buildModel,buildSummary,excludedAnimal,addrKey,CATS};
+
+/* ================= UI ================= */
+let D=null, S={year:null, tab:'trips', filter:'all', open:null, editExp:null};
+const $ = s => document.querySelector(s);
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function money(n){ return '$'+(Number(n)||0).toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function kmf(n){ return (Number(n)||0).toLocaleString('en-CA',{maximumFractionDigits:1}); }
+function toast(msg,ms){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'), ms||2200); }
+function api(fn,...args){ return new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(e=>{toast('⚠️ '+(e&&e.message||e),4000);rej(e);})[fn](...args)); }
+function fmtD(iso){ if(!iso) return ''; const [y,m,d]=iso.split('-'); return `${+d}/${+m}/${y}`; }
+
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t; render();});
+
+function init(data){
+  D=data;
+  const ys=new Set([D.today.slice(0,4)]);
+  D.jobs.forEach(j=>{ if(j.from) ys.add(j.from.slice(0,4)); if(j.to&&j.to>=j.from) ys.add(j.to.slice(0,4)); });
+  D.expenses.forEach(e=>e.date&&ys.add(e.date.slice(0,4)));
+  const years=[...ys].filter(y=>y>='2020'&&y<='2100').sort().reverse();
+  $('#year').innerHTML=years.map(y=>`<option>${y}</option>`).join('');
+  S.year=D.today.slice(0,4); $('#year').value=S.year;
+  render();
+  computeMissing();
+}
+function setYear(y){ S.year=y; S.open=null; render(); }
+
+async function computeMissing(force){
+  const need=new Set();
+  D.jobs.forEach(j=>{
+    if(!typeOf(j.type)) return;
+    const a=D.animals[j.animalId]; if(excludedAnimal(a)) return;
+    const addr=(a&&a.location)||(D.pclAddr||{})[j.animalId]; if(!addr) return;
+    if(!D.km[addrKey(addr)]) need.add(addr);
+  });
+  let list=[...need]; if(!list.length) return;
+  let done=0; const total=list.length;
+  while(list.length){
+    toast(`📍 กำลังคำนวณระยะทางจริง ${done}/${total}…`, 60000);
+    const chunk=list.slice(0,15);
+    let res; try{ res=await api('computeDistances', chunk, false); }catch(e){ return; }
+    Object.assign(D.km,res);
+    const got=Object.keys(res).length;
+    list=list.filter(a=>!D.km[addrKey(a)]);
+    done=total-list.length;
+    render();
+    if(!got) break;
+  }
+  toast(`✅ ระยะทางครบ ${done}/${total} ที่อยู่`);
+}
+
+function render(){
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.tab));
+  const m=buildModel(D,S.year), s=buildSummary(D,S.year,m);
+  $('#hdrTotal').textContent=money(s.total);
+  const v=$('#view');
+  if(S.tab==='trips') v.innerHTML=viewTrips(m);
+  else if(S.tab==='exp') v.innerHTML=viewExp();
+  else if(S.tab==='odo') v.innerHTML=viewOdo(m,s);
+  else if(S.tab==='sum') v.innerHTML=viewSum(m,s);
+  else v.innerHTML=viewLog(m);
+}
+
+/* ---------- trips ---------- */
+function kmBadge(r){
+  const k=r.k;
+  if(r.r.excluded) return '<span class="tag g">ไม่นับ</span>';
+  if(k.src==='manual') return `<b>${kmf(k.rt)}</b> กม.<div class="sub">ไป-กลับ (ใส่เอง)</div>`;
+  if(k.src==='maps'){ const far=k.oneWay>40?' <span class="tag w">ไกลผิดปกติ?</span>':''; return `<b>${kmf(k.rt)}</b> กม.${far}<div class="sub">ไป-กลับ/รอบ</div>`; }
+  if(k.src==='pending') return '<span class="tag">กำลังหา…</span>';
+  if(k.src==='notfound') return '<span class="tag b">หาที่อยู่ไม่เจอ</span>';
+  return '<span class="tag b">ไม่มีที่อยู่</span>';
+}
+function viewTrips(m){
+  const f=S.filter;
+  const rows=m.rows.filter(r=> f==='all' || (f==='miss' ? (!r.r.excluded && r.inYear.length && r.k.rt==null) : f==='off' ? r.r.excluded : r.t===f));
+  const chips=[['all','ทั้งหมด'],['dropin','Drop-in'],['walk','Walking'],['board','Boarding'],['miss',`⚠️ ยังไม่มีกม. (${m.missing})`],['off','ไม่นับ']]
+    .map(([k,l])=>`<span class="chip ${f===k?'on':''}" onclick="S.filter='${k}';render()">${l}</span>`).join('');
+  return `
+  <div class="stats">
+    <div class="stat"><b>${kmf(m.km)}</b><span>กม.ธุรกิจ</span></div>
+    <div class="stat"><b>${m.trips}</b><span>รอบไป-กลับ</span></div>
+    <div class="stat"><b style="color:${m.missing?'var(--bad)':'inherit'}">${m.missing}</b><span>งานยังไม่มีกม.</span></div>
+  </div>
+  <div class="chips">${chips}</div>
+  ${rows.length?'':'<div class="card sub">ไม่มีงานในหมวดนี้</div>'}
+  ${rows.map(r=>jobCard(r)).join('')}
+  <p class="note">ต้นทางทุกทริป: ${esc(D.home)} • ระยะทางขับรถจริงจาก Google Maps ×2 (ไป-กลับ) • งาน Misc./Referral ไม่นับ</p>`;
+}
+function jobCard(r){
+  const j=r.job, a=r.animal, ov=r.ov, open=S.open===j.id;
+  const tags=[`<span class="tag">${TYPE_LABEL[r.t]}</span>`];
+  if(ov.key) tags.push('<span class="tag">🔑 คืนกุญแจ</span>');
+  if(ov.mg) tags.push('<span class="tag">🤝 M&amp;G</span>');
+  if(r.inYear.some(t=>t.date>D.today)) tags.push('<span class="tag w">ยังไม่ถึงวัน</span>');
+  r.r.warn.forEach(w=>tags.push(`<span class="tag w">${esc(w)}</span>`));
+  const range = j.to && j.to!==j.from && j.to>j.from ? `${fmtD(j.from)} – ${fmtD(j.to)}` : fmtD(j.from);
+  return `<div class="card job" id="j_${esc(j.id)}">
+    <div class="jrow" onclick="toggleJob('${esc(j.id)}')">
+      <div>
+        <div class="jname">${esc(a.name)} ${a.owner?`<span class="sub">· ${esc(a.owner)}</span>`:''}</div>
+        <div class="sub">${range} · ${r.inYear.length} รอบในปี ${S.year}${r.r.excluded?'':` · <b>${kmf(r.jobKm)} กม.</b>`}</div>
+        <div class="sub">📍 ${r.addr?esc(r.addr):'<i>ไม่มีที่อยู่</i>'}</div>
+        <div style="margin-top:4px">${tags.join('')}</div>
+      </div>
+      <div class="km">${kmBadge(r)}</div>
+    </div>
+    ${open?jobEdit(r):''}
+  </div>`;
+}
+function toggleJob(id){ S.open = S.open===id?null:id; render(); const el=document.getElementById('j_'+id); if(el&&S.open) el.scrollIntoView({block:'nearest'}); }
+function jobEdit(r){
+  const j=r.job, ov=r.ov, id=esc(j.id);
+  const chk=(k,label,def)=>`<label><input type="checkbox" ${ (ov[k]===undefined?def:ov[k]) ?'checked':''} onchange="setOv('${id}','${k}',this.checked)"> ${label}</label>`;
+  let tripsRow='';
+  if(r.t==='board'){
+    tripsRow=`<div class="f"><label>รอบ Boarding</label><div class="tog">${chk('pickup','🚗 ไปรับสัตว์',true)}${chk('dropoff','🚗 ไปส่งคืน',true)}</div></div>`;
+  } else {
+    tripsRow=`<div class="f"><label>จำนวนรอบไป-กลับ</label>
+      <input type="number" min="0" inputmode="numeric" value="${ov.trips!=null&&ov.trips!==''?esc(ov.trips):''}" placeholder="${r.r.def}" onchange="setOv('${id}','trips',this.value)">
+      <span class="sub">ค่าตั้งต้น ${r.r.def} ${r.t==='dropin'?'(1/วัน)':'(ตาม Sessions)'}</span>
+      ${r.t==='dropin'?`<button class="btn ghost" onclick="setOv('${id}','trips',${r.r.def*2})">2 รอบ/วัน</button>`:''}</div>`;
+  }
+  const k=r.k;
+  const mapInfo = k.src==='maps' ? `<div class="sub">Google Maps: ${kmf(k.oneWay)} กม. เที่ยวเดียว → ${esc(k.resolved)}</div>` :
+                  k.src==='notfound' ? `<div class="sub" style="color:var(--bad)">Google Maps หาไม่เจอ (${esc(k.status)}) — แก้ที่อยู่หรือใส่กม.เอง</div>` : '';
+  const trips=r.inYear.slice().sort((a,b)=>a.date<b.date?-1:1);
+  return `<div class="edit" onclick="event.stopPropagation()">
+    ${tripsRow}
+    <div class="f"><label>ทริปเพิ่ม (+1 รอบ)</label><div class="tog">${chk('key','🔑 ไปคืนกุญแจ',false)}${chk('mg','🤝 Meet &amp; Greet',false)}</div></div>
+    ${ov.mg?`<div class="f"><label>วัน Meet &amp; Greet</label><input type="date" value="${esc(ov.mgDate||j.from)}" onchange="setOv('${id}','mgDate',this.value)"></div>`:''}
+    ${ov.key?`<div class="f"><label>วันคืนกุญแจ</label><input type="date" value="${esc(ov.keyDate||j.to||j.from)}" onchange="setOv('${id}','keyDate',this.value)"></div>`:''}
+    <div class="f"><label>ที่อยู่ (บันทึกลง Animals Lover)</label>
+      <input class="wide" id="addr_${id}" value="${esc(r.animal.location||'')}" placeholder="${esc(r.addr||'เช่น 939 Beatty St')}">
+      <button class="btn" onclick="saveAddr('${id}','${esc(j.animalId)}')">บันทึก</button>
+      ${r.addr?`<button class="btn ghost" onclick="recalcJob('${id}')">คำนวณใหม่</button>`:''}</div>
+    ${mapInfo}
+    <div class="f"><label>กม.ไป-กลับต่อรอบ (ใส่เอง)</label>
+      <input type="number" step="0.1" min="0" inputmode="decimal" value="${ov.km!=null&&ov.km!==''?esc(ov.km):''}" placeholder="${k.src==='maps'?kmf(k.rt):'กม.'}" onchange="setOv('${id}','km',this.value)">
+      <span class="sub">เว้นว่าง = ใช้ Google Maps</span></div>
+    <div class="f"><div class="tog"><label><input type="checkbox" ${ov.exclude?'checked':''} onchange="setOv('${id}','exclude',this.checked)"> 🚫 ไม่นับงานนี้</label></div></div>
+    ${trips.length?`<details><summary class="sub">ดูรอบทั้งหมด (${trips.length})</summary><table>${trips.map(t=>`<tr><td>${fmtD(t.date)}</td><td>${esc(t.purpose)}</td><td class="n">${k.rt!=null?kmf(k.rt)+' กม.':'–'}</td></tr>`).join('')}</table></details>`:''}
+    ${j.note?`<div class="sub">Note: ${esc(j.note)}</div>`:''}
+    <div class="sub" style="margin-top:6px">JobID ${id}</div>
+  </div>`;
+}
+function setOv(id,k,v){
+  const ov=Object.assign({}, D.overrides[id]||{});
+  if(v===''||v===null) delete ov[k]; else ov[k]=v;
+  if(k==='trips'&&v!==''&&v!=null) ov[k]=String(Math.max(0,parseInt(v,10)||0));
+  if(k==='km'&&v!==''&&v!=null) ov[k]=String(Math.max(0,Number(v)||0));
+  if(k==='mg'&&!v) delete ov.mgDate;
+  if(k==='key'&&!v) delete ov.keyDate;
+  D.overrides[id]=ov; render();
+  api('saveOverride',id,ov).then(()=>toast('บันทึกแล้ว ✓'));
+}
+async function saveAddr(jid,animalId){
+  const val=document.getElementById('addr_'+jid).value.trim();
+  if(!val){ toast('ใส่ที่อยู่ก่อน'); return; }
+  toast('กำลังบันทึกที่อยู่…');
+  await api('setAnimalAddress',animalId,val);
+  if(!D.animals[animalId]) D.animals[animalId]={name:animalId};
+  D.animals[animalId].location=val;
+  const res=await api('computeDistances',[val],false); Object.assign(D.km,res);
+  render(); toast('บันทึกที่อยู่ + คำนวณระยะทางแล้ว ✓');
+}
+function recalcJob(jid){ const r=buildModel(D,S.year).rows.find(x=>x.job.id===jid); if(r&&r.addr) recalc(r.addr); }
+async function recalc(addr){
+  toast('กำลังคำนวณใหม่…');
+  const res=await api('computeDistances',[addr],true); Object.assign(D.km,res); render(); toast('อัพเดตระยะทางแล้ว ✓');
+}
+
+/* ---------- expenses ---------- */
+function viewExp(){
+  const y=S.year, e=S.editExp||{date:(D.today.slice(0,4)===y?D.today:y+'-12-31'),category:'fuel',description:'',amount:'',pct:100};
+  const list=D.expenses.filter(x=>x.date.slice(0,4)===y).sort((a,b)=>a.date<b.date?1:-1);
+  const sums={}; list.forEach(x=>{ const c=CAT[x.category]; sums[x.category]=(sums[x.category]||0)+(c&&c.pct?x.amount*x.pct/100:x.amount); });
+  const isPct=CAT[e.category]&&CAT[e.category].pct;
+  return `<div class="card noprint">
+    <div class="jname">${e.id?'✏️ แก้ไขรายการ':'➕ เพิ่มค่าใช้จ่าย'}</div>
+    <div class="f"><label>วันที่</label><input type="date" id="e_date" value="${esc(e.date)}"></div>
+    <div class="f"><label>หมวด</label><select id="e_cat" onchange="S.editExp=readExp();render()">${CATS.map(c=>`<option value="${c.id}" ${c.id===e.category?'selected':''}>${c.label}</option>`).join('')}</select></div>
+    <div class="f"><label>รายละเอียด</label><input class="wide" id="e_desc" value="${esc(e.description)}" placeholder="เช่น Chevron, Petro-Canada"></div>
+    <div class="f"><label>จำนวนเงิน (CAD)</label><input type="number" step="0.01" min="0" inputmode="decimal" id="e_amt" value="${esc(e.amount)}"></div>
+    ${isPct?`<div class="f"><label>% ใช้ทำงาน</label><input type="number" min="0" max="100" id="e_pct" value="${esc(e.pct==null?100:e.pct)}"> %</div>`:''}
+    <div class="f"><label>สลิป/ใบเสร็จ</label><input type="file" id="e_file" accept="image/*,application/pdf">
+      ${e.receiptUrl?`<a href="${esc(e.receiptUrl)}" target="_blank">📎 ไฟล์เดิม</a>`:''}</div>
+    <div class="f"><button class="btn" id="e_save" onclick="saveExp()">💾 บันทึก</button>
+      ${e.id?`<button class="btn ghost" onclick="S.editExp=null;render()">ยกเลิก</button>`:''}</div>
+    ${e.category==='parking'?'<p class="note">ค่าจอดรถตอนไปหาลูกค้าหักได้เต็ม ไม่ต้องคูณ % ธุรกิจ</p>':''}
+    ${CAT[e.category]&&CAT[e.category].group==='car'?'<p class="note">ค่ารถหมวดนี้จะคูณด้วย % กม.ธุรกิจ (จากแท็บเลขไมล์) อัตโนมัติ</p>':''}
+  </div>
+  <div class="card">
+    <div class="jname">รายการปี ${y} (${list.length})</div>
+    ${list.length?'':'<p class="sub">ยังไม่มีรายการ</p>'}
+    ${list.map(x=>`<div class="exp" style="padding:8px 0;border-bottom:1px solid var(--line)">
+      <div><div>${(CAT[x.category]||{label:x.category}).label} <span class="sub">${fmtD(x.date)}</span></div>
+      <div class="sub">${esc(x.description)}${CAT[x.category]&&CAT[x.category].pct?` · ใช้ทำงาน ${x.pct}%`:''} ${x.receiptUrl?`· <a href="${esc(x.receiptUrl)}" target="_blank">📎 สลิป</a>`:'· <span style="color:var(--warn)">ไม่มีสลิป</span>'}</div></div>
+      <div style="text-align:right;white-space:nowrap"><b>${money(x.amount)}</b><br>
+        <a href="#" onclick="editExp('${esc(x.id)}');return false">แก้</a> · <a href="#" style="color:var(--bad)" onclick="delExp('${esc(x.id)}');return false">ลบ</a></div>
+    </div>`).join('')}
+  </div>
+  ${Object.keys(sums).length?`<div class="card"><div class="jname">รวมตามหมวด</div><table>${CATS.filter(c=>sums[c.id]).map(c=>`<tr><td>${c.label}</td><td class="n">${money(sums[c.id])}</td></tr>`).join('')}</table></div>`:''}`;
+}
+function readExp(){
+  const old=S.editExp||{};
+  return Object.assign({},old,{date:$('#e_date').value,category:$('#e_cat').value,description:$('#e_desc').value,amount:$('#e_amt').value,pct:$('#e_pct')?$('#e_pct').value:(old.pct==null?100:old.pct)});
+}
+function editExp(id){ S.editExp=Object.assign({},D.expenses.find(x=>x.id===id)); render(); window.scrollTo(0,0); }
+async function delExp(id){
+  if(!confirm('ลบรายการนี้ (และสลิปใน Drive)?')) return;
+  await api('deleteExpense',id); D.expenses=D.expenses.filter(x=>x.id!==id); render(); toast('ลบแล้ว');
+}
+function readFileAsDataURL(f){ return new Promise((res,rej)=>{const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(f);}); }
+async function shrink(f){
+  if(!f.type.startsWith('image/')) return {data:await readFileAsDataURL(f), name:f.name};
+  const url=URL.createObjectURL(f);
+  const img=await new Promise((res,rej)=>{const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=url;});
+  const sc=Math.min(1,1600/Math.max(img.width,img.height));
+  const c=document.createElement('canvas'); c.width=Math.round(img.width*sc); c.height=Math.round(img.height*sc);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url);
+  return {data:c.toDataURL('image/jpeg',0.82), name:f.name.replace(/\.[^.]+$/,'')+'.jpg'};
+}
+async function saveExp(){
+  const e=readExp();
+  if(!e.date){ toast('ใส่วันที่'); return; }
+  if(!(Number(e.amount)>0)){ toast('ใส่จำนวนเงิน'); return; }
+  const btn=$('#e_save'); btn.disabled=true;
+  try{
+    const f=$('#e_file').files[0];
+    if(f){
+      if(f.size>25*1024*1024){ toast('ไฟล์ใหญ่เกิน 25MB'); btn.disabled=false; return; }
+      toast('กำลังอัพโหลดสลิป…',30000);
+      const s=await shrink(f);
+      const up=await api('uploadReceipt',s.data,`${e.date}_${e.category}_${s.name}`);
+      e.receiptId=up.id; e.receiptUrl=up.url; e.receiptName=up.name;
+    }
+    e.amount=Number(e.amount); e.pct=CAT[e.category].pct?Math.min(100,Math.max(0,Number(e.pct)||0)):100;
+    const id=await api('saveExpense',e);
+    e.id=id;
+    D.expenses=D.expenses.filter(x=>x.id!==id).concat([e]);
+    S.editExp=null; render(); toast('บันทึกแล้ว ✓');
+  }catch(err){ btn.disabled=false; }
+}
+
+/* ---------- odometer ---------- */
+function viewOdo(m,s){
+  const od=D.odometer[S.year]||{};
+  return `<div class="card">
+    <div class="jname">เลขไมล์รถปี ${S.year}</div>
+    <p class="note">CRA ให้หักค่ารถตามสัดส่วน กม.ธุรกิจ ÷ กม.ทั้งปี จดเลขไมล์วันแรกที่ใช้รถในปี (หรือ 1 ม.ค.) และวันสุดท้าย (31 ธ.ค.)</p>
+    <div class="f"><label>เลขไมล์ต้นปี (กม.)</label><input type="number" inputmode="numeric" id="o_s" value="${od.start!=null?od.start:''}"></div>
+    <div class="f"><label>เลขไมล์ปลายปี (กม.)</label><input type="number" inputmode="numeric" id="o_e" value="${od.end!=null?od.end:''}"></div>
+    <button class="btn" onclick="saveOdo()">💾 บันทึก</button>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>${s.totalKm!=null?kmf(s.totalKm):'–'}</b><span>กม.ทั้งปี</span></div>
+    <div class="stat"><b>${kmf(m.km)}</b><span>กม.ธุรกิจ</span></div>
+    <div class="stat"><b>${s.totalKm>0?(s.pct*100).toFixed(1)+'%':'–'}</b><span>% ธุรกิจ</span></div>
+  </div>
+  ${s.warnOver?'<div class="warnbox">⚠️ กม.ธุรกิจมากกว่ากม.ทั้งปี — เช็กเลขไมล์หรือระยะทางของงาน (ตอนนี้จำกัดไว้ที่ 100%)</div>':''}
+  ${m.missing?`<div class="warnbox">⚠️ ยังมี ${m.missing} งานที่ไม่มีกม. — % ธุรกิจจะต่ำกว่าจริง ไปแก้ที่แท็บทริป</div>`:''}`;
+}
+async function saveOdo(){
+  const st=$('#o_s').value, en=$('#o_e').value;
+  if(st!==''&&en!==''&&Number(en)<Number(st)){ toast('เลขปลายปีต้องมากกว่าต้นปี'); return; }
+  await api('saveOdometer',S.year,st,en);
+  D.odometer[S.year]={start:st===''?null:Number(st),end:en===''?null:Number(en)};
+  render(); toast('บันทึกแล้ว ✓');
+}
+
+/* ---------- summary ---------- */
+function viewSum(m,s){
+  return `<div class="card">
+    <div class="printonly"><h2>T2125 expense summary – Pet care ${S.year}</h2></div>
+    ${s.warnOdo?'<div class="warnbox noprint">⚠️ ยังไม่ได้ใส่เลขไมล์ → ค่ารถยังเป็น $0 ไปใส่ที่แท็บ 📏 เลขไมล์</div>':''}
+    ${m.missing?`<div class="warnbox noprint">⚠️ ${m.missing} งานยังไม่มีกม.</div>`:''}
+    <div class="jname">Chart A – ค่ารถ (Motor vehicle)</div>
+    <table>
+      <tr><td>กม.ธุรกิจ (ตาม Logbook)</td><td class="n">${kmf(m.km)} km</td></tr>
+      <tr><td>กม.ทั้งปี</td><td class="n">${s.totalKm!=null?kmf(s.totalKm)+' km':'–'}</td></tr>
+      <tr><td>% ธุรกิจ</td><td class="n">${(s.pct*100).toFixed(2)}%</td></tr>
+      <tr><td>Fuel and oil – น้ำมัน</td><td class="n">${money(s.car.fuel)}</td></tr>
+      <tr><td>Insurance – ประกัน</td><td class="n">${money(s.car.insurance)}</td></tr>
+      <tr><td>Licence and registration – ทะเบียน</td><td class="n">${money(s.car.registration)}</td></tr>
+      <tr><td>Maintenance and repairs – ซ่อม/ล้างรถ</td><td class="n">${money(s.car.maint)}</td></tr>
+      <tr><td><b>รวมค่ารถ</b></td><td class="n"><b>${money(s.carTotal)}</b></td></tr>
+      <tr><td>× % ธุรกิจ = ส่วนธุรกิจ</td><td class="n">${money(s.carBiz)}</td></tr>
+      <tr><td>+ Business parking fees – ค่าจอด (เต็ม)</td><td class="n">${money(s.parking)}</td></tr>
+      <tr class="tot"><td>Allowable motor vehicle expenses (→ line 9281)</td><td class="n">${money(s.carBiz+s.parking)}</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <div class="jname">Part 4 – Expenses</div>
+    <table>
+      <tr><th>Line</th><th>รายการ</th><th class="n">จำนวน</th></tr>
+      ${s.lines.map(l=>`<tr><td>${l.line}</td><td>${l.name}<div class="sub">${l.th}</div></td><td class="n">${money(l.amt)}</td></tr>`).join('')}
+      <tr class="tot"><td></td><td>รวมค่าใช้จ่ายที่หักได้</td><td class="n">${money(s.total)}</td></tr>
+    </table>
+    <p class="note">หมวดของใช้สัตว์ (8811) และค่าธรรมเนียม (8871) เป็นการจัดเข้าบรรทัดแบบทั่วไป ควรให้คนทำบัญชีเช็กอีกที • ถ้าไม่ได้จด GST ให้ใส่ยอดรวม GST แล้ว • เก็บ Logbook และสลิปไว้ 6 ปี</p>
+    <button class="btn noprint" onclick="window.print()">🖨️ พิมพ์ / เซฟ PDF</button>
+  </div>`;
+}
+
+/* ---------- logbook ---------- */
+function viewLog(m){
+  const items=[];
+  m.rows.forEach(r=>{ if(r.r.excluded) return; r.inYear.forEach(t=>items.push({date:t.date,purpose:t.purpose,name:r.animal.name,owner:r.animal.owner,addr:r.addr,km:r.k.rt})); });
+  items.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  const od=D.odometer[S.year]||{};
+  const total=items.reduce((s,x)=>s+(x.km||0),0);
+  return `<div class="card">
+    <div class="noprint f"><button class="btn" onclick="window.print()">🖨️ พิมพ์ / เซฟ PDF</button><span class="sub">${items.length} ทริป</span></div>
+    <h2 style="margin:4px 0">Business Mileage Log – Pet Care ${S.year}</h2>
+    <div class="sub">Start point for all trips: ${esc(D.home)} · Distances: Google Maps driving route, round trip</div>
+    <div class="sub">Odometer: start ${od.start!=null?kmf(od.start):'____'} km · end ${od.end!=null?kmf(od.end):'____'} km</div>
+    <table style="margin-top:8px">
+      <tr><th>Date</th><th>Destination</th><th>Client</th><th>Purpose</th><th class="n">Km</th></tr>
+      ${items.map(x=>`<tr><td style="white-space:nowrap">${x.date}</td><td>${esc(x.addr||'—')}</td><td>${esc(String(x.name).replace(/^[^\p{L}\p{N}]+/u,''))}${x.owner?` (${esc(x.owner)})`:''}</td><td>${esc(x.purpose)}</td><td class="n">${x.km!=null?kmf(x.km):'?'}</td></tr>`).join('')}
+      <tr class="tot"><td colspan="4">Total business km</td><td class="n">${kmf(total)}</td></tr>
+    </table>
+  </div>`;
+}
+
+/* ---------- boot ---------- */
+if(typeof google!=='undefined' && google.script){
+  google.script.run.withSuccessHandler(init).withFailureHandler(e=>{$('#view').innerHTML=`<div class="card">โหลดไม่ได้: ${esc(e.message||e)}</div>`;}).getAll();
+}
+</script>
+</body>
+</html>
