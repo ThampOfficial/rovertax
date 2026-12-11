@@ -8,8 +8,8 @@
  * so it doesn't clash with the existing VanBiz doGet.
  */
 
-const SHEET_ID = '13xd4rQNvrmNIuQMhsEr2OBGTShxgcWxsbk9ghfMz8Xw'; // Van BIz
-const HOME = '532 Prior St, Vancouver, BC, Canada';
+// Sheet ID, home address and PIN are NOT stored in code.
+// They are set on first launch inside the app and kept in Script Properties.
 const RECEIPT_FOLDER = 'VanBiz Tax Receipts';
 
 const T_TRIPS = 'TaxTrips';
@@ -29,8 +29,89 @@ function doGet() {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
+/* ---------- config + PIN ---------- */
+const SESSION_SEC = 6 * 60 * 60;
+function props_() { return PropertiesService.getScriptProperties(); }
+function prop_(k) { return props_().getProperty(k); }
+function home_() { return prop_('HOME') || ''; }
+function sheetIdFrom_(s) {
+  s = String(s || '').trim();
+  const m = s.match(/\/d\/([a-zA-Z0-9-_]{20,})/);
+  return m ? m[1] : s;
+}
+function hash_(pin) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, prop_('SALT') + '|' + String(pin));
+  return Utilities.base64Encode(bytes);
+}
+function checkPin_(pin) {
+  if (!/^\d{4,8}$/.test(String(pin || ''))) throw new Error('PIN ต้องเป็นตัวเลข 4–8 หลัก');
+}
+function newToken_() {
+  const t = Utilities.getUuid() + Utilities.getUuid();
+  CacheService.getScriptCache().put('tok_' + t, '1', SESSION_SEC);
+  return t;
+}
+function auth_(token) {
+  if (!token || !CacheService.getScriptCache().get('tok_' + token)) throw new Error('AUTH');
+}
+
+/** public: is the app set up yet? */
+function appStatus() {
+  return { configured: !!(prop_('PIN_HASH') && prop_('SHEET_ID')) };
+}
+
+/** public: first-run setup. Only works while no PIN exists. */
+function setupApp(pin, sheet, home) {
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    if (prop_('PIN_HASH')) throw new Error('ตั้งค่าไปแล้ว — ใส่ PIN เพื่อเข้าใช้');
+    checkPin_(pin);
+    const id = sheetIdFrom_(sheet);
+    SpreadsheetApp.openById(id).getName(); // throws if no access
+    if (!String(home || '').trim()) throw new Error('ใส่ที่อยู่บ้าน (จุดเริ่มต้นทุกทริป)');
+    props_().setProperty('SALT', Utilities.getUuid());
+    props_().setProperties({ SHEET_ID: id, HOME: String(home).trim(), PIN_HASH: hash_(pin) });
+    return newToken_();
+  } finally { lock.releaseLock(); }
+}
+
+/** public: PIN login → session token (6 h). 5 wrong tries = locked 10 min. */
+function login(pin) {
+  const cache = CacheService.getScriptCache();
+  const fails = Number(cache.get('fails') || 0);
+  if (fails >= 5) throw new Error('ใส่ PIN ผิดหลายครั้ง ลองใหม่อีก 10 นาที');
+  if (!prop_('PIN_HASH') || hash_(pin) !== prop_('PIN_HASH')) {
+    cache.put('fails', String(fails + 1), 600);
+    throw new Error('PIN ไม่ถูกต้อง' + (fails + 1 >= 5 ? ' — ล็อก 10 นาที' : ' (เหลือ ' + (4 - fails) + ' ครั้ง)'));
+  }
+  cache.remove('fails');
+  return newToken_();
+}
+
+function logout(token) { CacheService.getScriptCache().remove('tok_' + token); return true; }
+
+function getSettings(token) {
+  auth_(token);
+  return { sheetId: prop_('SHEET_ID'), home: home_() };
+}
+
+function saveSettings(token, sheet, home, newPin) {
+  auth_(token);
+  const p = {};
+  if (sheet) { const id = sheetIdFrom_(sheet); SpreadsheetApp.openById(id).getName(); p.SHEET_ID = id; }
+  if (home && String(home).trim()) p.HOME = String(home).trim();
+  if (newPin) { checkPin_(newPin); p.PIN_HASH = hash_(newPin); }
+  props_().setProperties(p);
+  return true;
+}
+
 /* ---------- helpers ---------- */
-function ss_() { return SpreadsheetApp.openById(SHEET_ID); }
+function ss_() {
+  const id = prop_('SHEET_ID');
+  if (!id) throw new Error('ยังไม่ได้ตั้งค่า Google Sheet');
+  return SpreadsheetApp.openById(id);
+}
+
 function tz_() { return ss_().getSpreadsheetTimeZone() || 'America/Vancouver'; }
 
 function sheet_(name, headers) {
@@ -74,7 +155,8 @@ function destination_(a) {
 }
 
 /* ---------- read everything ---------- */
-function getAll() {
+function getAll(token) {
+  auth_(token);
   const ss = ss_();
   const tz = tz_();
 
@@ -151,12 +233,13 @@ function getAll() {
     if (r[0] !== '') odometer[String(r[0])] = { start: r[1] === '' ? null : Number(r[1]), end: r[2] === '' ? null : Number(r[2]) };
   });
 
-  return { home: HOME, today: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), jobs, animals, pclAddr, overrides, km, expenses, odometer };
+  return { home: home_(), today: Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), jobs, animals, pclAddr, overrides, km, expenses, odometer };
 }
 
 /* ---------- distances ---------- */
 /** addresses: array of raw address strings. Returns {key: {km,status,resolved}} for those processed. */
-function computeDistances(addresses, force) {
+function computeDistances(token, addresses, force) {
+  auth_(token);
   const sh = sheet_(T_KM, H_KM);
   const existing = {};
   rows_(sh).forEach((r, i) => { existing[String(r[0])] = i + 2; });
@@ -169,7 +252,7 @@ function computeDistances(addresses, force) {
     const dest = destination_(raw);
     let km = '', status = 'ERROR', resolved = '';
     try {
-      const res = Maps.newDirectionFinder().setOrigin(HOME).setDestination(dest)
+      const res = Maps.newDirectionFinder().setOrigin(home_()).setDestination(dest)
         .setMode(Maps.DirectionFinder.Mode.DRIVING).setRegion('ca').getDirections();
       status = res.status || 'ERROR';
       if (status === 'OK' && res.routes && res.routes.length) {
@@ -187,7 +270,8 @@ function computeDistances(addresses, force) {
 }
 
 /* ---------- writes ---------- */
-function saveOverride(jobId, data) {
+function saveOverride(token, jobId, data) {
+  auth_(token);
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const sh = sheet_(T_TRIPS, H_TRIPS);
@@ -199,7 +283,8 @@ function saveOverride(jobId, data) {
   } finally { lock.releaseLock(); }
 }
 
-function setAnimalAddress(animalId, address) {
+function setAnimalAddress(token, animalId, address) {
+  auth_(token);
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const sh = ss_().getSheetByName('Animals Lover');
@@ -216,7 +301,8 @@ function setAnimalAddress(animalId, address) {
   } finally { lock.releaseLock(); }
 }
 
-function saveExpense(e) {
+function saveExpense(token, e) {
+  auth_(token);
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const sh = sheet_(T_EXP, H_EXP);
@@ -232,7 +318,8 @@ function saveExpense(e) {
   } finally { lock.releaseLock(); }
 }
 
-function deleteExpense(id) {
+function deleteExpense(token, id) {
+  auth_(token);
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const sh = sheet_(T_EXP, H_EXP);
@@ -246,7 +333,8 @@ function deleteExpense(id) {
   } finally { lock.releaseLock(); }
 }
 
-function saveOdometer(year, start, end) {
+function saveOdometer(token, year, start, end) {
+  auth_(token);
   const sh = sheet_(T_ODO, H_ODO);
   const rs = rows_(sh);
   const i = rs.findIndex(r => String(r[0]) === String(year));
@@ -266,7 +354,8 @@ function folder_() {
 }
 
 /** dataUrl: "data:<mime>;base64,<...>" */
-function uploadReceipt(dataUrl, filename) {
+function uploadReceipt(token, dataUrl, filename) {
+  auth_(token);
   const m = String(dataUrl).match(/^data:([^;]+);base64,(.+)$/);
   if (!m) throw new Error('ไฟล์ไม่ถูกต้อง');
   const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], filename || ('receipt-' + Date.now()));

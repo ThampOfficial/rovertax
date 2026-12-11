@@ -62,6 +62,14 @@
   .exp{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
   .exp a{color:var(--acc)}
   .printonly{display:none}
+  body.locked #tabs,body.locked .big,body.locked #year{display:none}
+  .lock{max-width:360px;margin:40px auto;text-align:center}
+  .lock input.pin{font-size:28px;letter-spacing:10px;text-align:center;width:200px;padding:10px}
+  .lock .f{justify-content:center}
+  .lock .field{text-align:left;margin:10px 0}
+  .lock .field label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+  .lock .field input{width:100%}
+  .err{color:var(--bad);font-size:14px;min-height:20px;margin:8px 0}
   @media print{
     header,.noprint,#toast{display:none!important}
     body{background:#fff;font-size:11pt}
@@ -83,6 +91,7 @@
     <button data-t="odo">📏 เลขไมล์</button>
     <button data-t="sum">📄 สรุป T2125</button>
     <button data-t="log">📒 Logbook</button>
+    <button data-t="set">⚙️</button>
   </nav>
 </header>
 <main id="view"><div class="loading">กำลังโหลดข้อมูลจาก Van BIz…</div></main>
@@ -209,19 +218,30 @@ function buildSummary(D, year, m){
 if(typeof module!=='undefined') module.exports={typeOf,dayList,spread,jobTrips,roundTripKm,buildModel,buildSummary,excludedAnimal,addrKey,CATS};
 
 /* ================= UI ================= */
-let D=null, S={year:null, tab:'trips', filter:'all', open:null, editExp:null};
+let D=null, S={year:null, tab:'trips', filter:'all', open:null, editExp:null, token:null};
 const $ = s => document.querySelector(s);
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function money(n){ return '$'+(Number(n)||0).toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function kmf(n){ return (Number(n)||0).toLocaleString('en-CA',{maximumFractionDigits:1}); }
 function toast(msg,ms){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'), ms||2200); }
-function api(fn,...args){ return new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(e=>{toast('⚠️ '+(e&&e.message||e),4000);rej(e);})[fn](...args)); }
+function apiRaw(fn,...args){ return new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args)); }
+function api(fn,...args){
+  return apiRaw(fn,S.token,...args).catch(e=>{
+    const msg=String(e&&e.message||e);
+    if(/AUTH/.test(msg)){ forgetToken(); showLock('หมดเวลาใช้งาน ใส่ PIN อีกครั้ง'); }
+    else toast('⚠️ '+msg,4000);
+    throw e;
+  });
+}
+function saveToken(t){ S.token=t; try{ localStorage.setItem('rovertax_tok',t); }catch(e){} }
+function forgetToken(){ S.token=null; try{ localStorage.removeItem('rovertax_tok'); }catch(e){} }
+function loadToken(){ try{ return localStorage.getItem('rovertax_tok'); }catch(e){ return null; } }
 function fmtD(iso){ if(!iso) return ''; const [y,m,d]=iso.split('-'); return `${+d}/${+m}/${y}`; }
 
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t; render();});
 
 function init(data){
-  D=data;
+  D=data; document.body.classList.remove('locked');
   const ys=new Set([D.today.slice(0,4)]);
   D.jobs.forEach(j=>{ if(j.from) ys.add(j.from.slice(0,4)); if(j.to&&j.to>=j.from) ys.add(j.to.slice(0,4)); });
   D.expenses.forEach(e=>e.date&&ys.add(e.date.slice(0,4)));
@@ -266,6 +286,7 @@ function render(){
   else if(S.tab==='exp') v.innerHTML=viewExp();
   else if(S.tab==='odo') v.innerHTML=viewOdo(m,s);
   else if(S.tab==='sum') v.innerHTML=viewSum(m,s);
+  else if(S.tab==='set') v.innerHTML=viewSet();
   else v.innerHTML=viewLog(m);
 }
 
@@ -531,8 +552,77 @@ function viewLog(m){
 }
 
 /* ---------- boot ---------- */
+/* ---------- lock / setup / settings ---------- */
+function showLock(msg){
+  document.body.classList.add('locked');
+  $('#view').innerHTML=`<div class="card lock">
+    <div style="font-size:40px">🔒</div><div class="jname">ใส่ PIN เพื่อเข้าแอพ</div>
+    <div class="f"><input class="pin" id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" onkeydown="if(event.key==='Enter')doLogin()"></div>
+    <div class="err" id="err">${esc(msg||'')}</div>
+    <button class="btn" id="go" onclick="doLogin()">เข้าใช้</button></div>`;
+  setTimeout(()=>{const p=$('#pin'); p&&p.focus();},50);
+}
+async function doLogin(){
+  const pin=$('#pin').value.trim(); if(!pin) return;
+  $('#go').disabled=true; $('#err').textContent='';
+  try{ saveToken(await apiRaw('login',pin)); loadAll(); }
+  catch(e){ $('#err').textContent=String(e.message||e); $('#go').disabled=false; $('#pin').value=''; $('#pin').focus(); }
+}
+function showSetup(){
+  document.body.classList.add('locked');
+  $('#view').innerHTML=`<div class="card lock">
+    <div style="font-size:40px">👋</div><div class="jname">ตั้งค่าครั้งแรก</div>
+    <p class="note">ข้อมูลนี้เก็บใน Apps Script ของคุณ ไม่อยู่ในโค้ดบน GitHub</p>
+    <div class="field"><label>ลิงก์หรือ ID ของ Google Sheet (Van BIz)</label><input id="s_sheet" placeholder="https://docs.google.com/spreadsheets/d/…"></div>
+    <div class="field"><label>ที่อยู่บ้าน (จุดเริ่มทุกทริป)</label><input id="s_home" placeholder="123 Main St, Vancouver, BC"></div>
+    <div class="field"><label>ตั้ง PIN (ตัวเลข 4–8 หลัก)</label><input id="s_pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></div>
+    <div class="field"><label>ใส่ PIN อีกครั้ง</label><input id="s_pin2" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></div>
+    <div class="err" id="err"></div>
+    <button class="btn" id="go" onclick="doSetup()">บันทึกและเริ่มใช้</button></div>`;
+}
+async function doSetup(){
+  const sh=$('#s_sheet').value.trim(), home=$('#s_home').value.trim(), p1=$('#s_pin').value.trim(), p2=$('#s_pin2').value.trim();
+  const err=t=>$('#err').textContent=t;
+  if(!sh) return err('ใส่ลิงก์ชีท'); if(!home) return err('ใส่ที่อยู่บ้าน');
+  if(!/^\d{4,8}$/.test(p1)) return err('PIN ต้องเป็นตัวเลข 4–8 หลัก'); if(p1!==p2) return err('PIN สองช่องไม่ตรงกัน');
+  $('#go').disabled=true; err('');
+  try{ saveToken(await apiRaw('setupApp',p1,sh,home)); loadAll(); }
+  catch(e){ err(String(e.message||e)); $('#go').disabled=false; }
+}
+function loadAll(){
+  $('#view').innerHTML='<div class="loading">กำลังโหลดข้อมูล…</div>';
+  api('getAll').then(init).catch(e=>{ if(!/AUTH/.test(String(e&&e.message||e))) $('#view').innerHTML=`<div class="card">โหลดไม่ได้: ${esc(e.message||e)}</div>`; });
+}
+function viewSet(){
+  if(!S.settings){ api('getSettings').then(x=>{S.settings=x; if(S.tab==='set') render();}); return '<div class="loading">กำลังโหลด…</div>'; }
+  const st=S.settings;
+  return `<div class="card">
+    <div class="jname">⚙️ ตั้งค่า</div>
+    <div class="f"><label>ที่อยู่บ้าน</label><input class="wide" id="t_home" value="${esc(st.home)}"></div>
+    <p class="note">ถ้าเปลี่ยนที่อยู่บ้าน ระยะทางที่คำนวณไว้แล้วจะยังเป็นของเดิม — ลบแท็บ TaxDistanceCache ในชีทเพื่อให้คำนวณใหม่</p>
+    <div class="f"><label>Google Sheet ID</label><input class="wide" id="t_sheet" value="${esc(st.sheetId)}"></div>
+    <div class="f"><label>PIN ใหม่ (เว้นว่าง = ไม่เปลี่ยน)</label><input id="t_pin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></div>
+    <div class="f"><button class="btn" onclick="saveSet()">💾 บันทึก</button>
+      <button class="btn red" onclick="doLogout()">🔒 ออกจากระบบ</button></div>
+  </div>`;
+}
+async function saveSet(){
+  const home=$('#t_home').value.trim(), sheet=$('#t_sheet').value.trim(), pin=$('#t_pin').value.trim();
+  if(pin && !/^\d{4,8}$/.test(pin)){ toast('PIN ต้องเป็นตัวเลข 4–8 หลัก'); return; }
+  const sheetChanged = sheet!==S.settings.sheetId;
+  await api('saveSettings',sheet,home,pin);
+  S.settings={sheetId:sheet,home}; toast('บันทึกแล้ว ✓');
+  if(sheetChanged || home!==D.home) loadAll(); else render();
+}
+async function doLogout(){ try{ await apiRaw('logout',S.token); }catch(e){} forgetToken(); S.settings=null; S.tab='trips'; D=null; showLock(); }
+
+/* ---------- boot ---------- */
 if(typeof google!=='undefined' && google.script){
-  google.script.run.withSuccessHandler(init).withFailureHandler(e=>{$('#view').innerHTML=`<div class="card">โหลดไม่ได้: ${esc(e.message||e)}</div>`;}).getAll();
+  apiRaw('appStatus').then(st=>{
+    if(!st.configured) return showSetup();
+    const t=loadToken();
+    if(t){ S.token=t; loadAll(); } else showLock();
+  }).catch(e=>{ $('#view').innerHTML=`<div class="card">โหลดไม่ได้: ${esc(e.message||e)}</div>`; });
 }
 </script>
 </body>

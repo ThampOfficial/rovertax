@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ภาษี Pet Care</title>
+<meta name="apple-mobile-web-app-title" content="ภาษี Pet">
+<meta name="theme-color" content="#2f6f5e">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧾</text></svg>">
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#2f6f5e;color:#fff;
+       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans Thai",Sarabun,sans-serif;text-align:center}
+  .box{padding:24px;max-width:340px}
+  .ic{font-size:64px}
+  h1{font-size:24px;margin:8px 0 4px}
+  p{opacity:.85;font-size:14px;line-height:1.5}
+  a.btn{display:inline-block;margin-top:14px;background:#fff;color:#2f6f5e;text-decoration:none;font-weight:600;padding:12px 26px;border-radius:12px;font-size:16px}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="ic">🧾</div>
+  <h1>ภาษี Pet Care</h1>
+  <p>ระยะทาง · ค่าใช้จ่าย · สรุป T2125 · Logbook</p>
+  <a class="btn" id="go" href="https://script.google.com/macros/s/AKfycbzsizGyUEcf_axG2JpR91PQcGP2sRgXv8l51N2u9k8itFTZuTmG--U7PT_BTtKGpi7E/exec">เปิดแอพ →</a>
+  <p id="msg">กำลังเปิดแอพ…</p>
+</div>
+<script>
+  // Auto-open the Apps Script app (only the owner's Google account can use it; the app also asks for a PIN).
+  setTimeout(function(){ location.href = document.getElementById('go').href; }, 600);
+  setTimeout(function(){ document.getElementById('msg').textContent = 'ถ้าไม่เปิดเอง กดปุ่มด้านบน'; }, 3000);
+</script>
+</body>
+</html>
